@@ -12,19 +12,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import Einstein
-import Hello_to_World
-import indoor_voice
-import making_faces
-import playback_speed
+from psets.ps0_functions import (
+    Einstein,
+    Hello_to_World,
+    indoor_voice,
+    making_faces,
+    playback_speed,
+)
 
 
-def run_cli(script_name: str, *args: str, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
+def run_cli(script_rel_path: str, *args: str, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
     """Run one of the exercise scripts in a UTF-8 subprocess."""
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(
-        [sys.executable, str(ROOT / script_name), *args],
+        [sys.executable, str(ROOT / script_rel_path), *args],
         input=stdin_text,
         capture_output=True,
         text=True,
@@ -48,15 +50,15 @@ class TestHelloToWorld(unittest.TestCase):
             Hello_to_World.greet("   ")
 
     def test_cli_invocation(self) -> None:
-        res_default = run_cli("Hello_to_World.py")
+        res_default = run_cli("psets/ps0_functions/Hello_to_World.py")
         self.assertEqual(res_default.returncode, 0)
         self.assertEqual(res_default.stdout.strip(), "Hello World")
 
-        res_named = run_cli("Hello_to_World.py", "David")
+        res_named = run_cli("psets/ps0_functions/Hello_to_World.py", "David")
         self.assertEqual(res_named.returncode, 0)
         self.assertEqual(res_named.stdout.strip(), "Hello David")
 
-        res_blank = run_cli("Hello_to_World.py", "   ")
+        res_blank = run_cli("psets/ps0_functions/Hello_to_World.py", "   ")
         self.assertEqual(res_blank.returncode, 1)
 
 
@@ -71,12 +73,12 @@ class TestIndoorVoice(unittest.TestCase):
             indoor_voice.to_indoor_voice(None)  # type: ignore[arg-type]
 
     def test_cli_argv_and_stdin(self) -> None:
-        res = run_cli("indoor_voice.py", "THIS IS CS50")
+        res = run_cli("psets/ps0_functions/indoor_voice.py", "THIS IS CS50")
         self.assertEqual(res.returncode, 0)
         self.assertIn("Convert into Lowercase: this is cs50", res.stdout)
         self.assertIn("Convert into Uppercase: THIS IS CS50", res.stdout)
 
-        res_stdin = run_cli("indoor_voice.py", stdin_text="Quiet Down\n")
+        res_stdin = run_cli("psets/ps0_functions/indoor_voice.py", stdin_text="Quiet Down\n")
         self.assertEqual(res_stdin.returncode, 0)
         self.assertIn("Convert into Lowercase: quiet down", res_stdin.stdout)
 
@@ -97,7 +99,7 @@ class TestPlaybackSpeed(unittest.TestCase):
             playback_speed.slow_down(42)  # type: ignore[arg-type]
 
     def test_cli_output(self) -> None:
-        res = run_cli("playback_speed.py", "This is CS50")
+        res = run_cli("psets/ps0_functions/playback_speed.py", "This is CS50")
         self.assertEqual(res.returncode, 0)
         self.assertEqual(res.stdout.splitlines(), ["This...is...CS50", "This_is_CS50", "This is CS50"])
 
@@ -114,11 +116,11 @@ class TestMakingFaces(unittest.TestCase):
             making_faces.convert(["a"])  # type: ignore[arg-type]
 
     def test_cli_utf8_output(self) -> None:
-        res = run_cli("making_faces.py", "Hello :) and :(")
+        res = run_cli("psets/ps0_functions/making_faces.py", "Hello :) and :(")
         self.assertEqual(res.returncode, 0)
         self.assertEqual(res.stdout.strip(), "Hello \U0001F642 and \u2639\uFE0F")
 
-        res_stdin = run_cli("making_faces.py", stdin_text="Happy ^_^\n")
+        res_stdin = run_cli("psets/ps0_functions/making_faces.py", stdin_text="Happy ^_^\n")
         self.assertEqual(res_stdin.returncode, 0)
         self.assertEqual(res_stdin.stdout.strip(), "Happy \U0001F60A")
 
@@ -145,18 +147,18 @@ class TestEinstein(unittest.TestCase):
             Einstein.compute_energy(-1)
 
     def test_cli_success_and_error_handling(self) -> None:
-        res = run_cli("Einstein.py", "50")
+        res = run_cli("psets/ps0_functions/Einstein.py", "50")
         self.assertEqual(res.returncode, 0)
         self.assertEqual(res.stdout.strip(), "4500000000000000000")
 
-        res_exact = run_cli("Einstein.py", "--exact", "1")
+        res_exact = run_cli("psets/ps0_functions/Einstein.py", "--exact", "1")
         self.assertEqual(res_exact.returncode, 0)
         self.assertEqual(res_exact.stdout.strip(), str(299_792_458 ** 2))
 
-        res_neg = run_cli("Einstein.py", "-5")
+        res_neg = run_cli("psets/ps0_functions/Einstein.py", "-5")
         self.assertEqual(res_neg.returncode, 1)
 
-        res_bad = run_cli("Einstein.py", "abc")
+        res_bad = run_cli("psets/ps0_functions/Einstein.py", "abc")
         self.assertEqual(res_bad.returncode, 1)
 
 
