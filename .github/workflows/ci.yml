@@ -1,0 +1,40 @@
+name: Python CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [ "3.10", "3.12", "3.13" ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Bytecode compilation check
+        run: python -m py_compile Hello_to_World.py indoor_voice.py playback_speed.py making_faces.py Einstein.py tests/test_exercises.py
+
+      - name: Run unit and CLI integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Smoke-test CLI entry points
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python Hello_to_World.py "CS50"
+          python indoor_voice.py "HELLO CS50"
+          python playback_speed.py "This is CS50"
+          python making_faces.py "Hello :) :("
+          python Einstein.py 50
+          python Einstein.py --exact 1
