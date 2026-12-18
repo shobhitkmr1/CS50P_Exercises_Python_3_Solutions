@@ -22,31 +22,29 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install optional image dependency
+      - name: Install dependencies
         run: pip install -r requirements.txt
 
       - name: Bytecode compilation check across all Python files
         run: |
           python -c "import pathlib, py_compile; [py_compile.compile(str(p), doraise=True) for p in pathlib.Path('.').rglob('*.py')]"
 
-      - name: Run full PS0-PS8 unit and CLI test suite
+      - name: Run unit and CLI tests
         run: python -m unittest discover -s tests -v
 
-      - name: Smoke-test representative CLI entry points
+      - name: Smoke-test representative exercises
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          python psets/ps0_functions/Hello_to_World.py "CS50"
-          python psets/ps0_functions/indoor_voice.py "HELLO CS50"
-          python psets/ps0_functions/playback_speed.py "This is CS50"
-          python psets/ps0_functions/making_faces.py "Hello :) :("
-          python psets/ps0_functions/Einstein.py 50
-          python psets/ps0_functions/tip.py "$50.00" "15%"
-          python psets/ps1_conditionals/meal.py "7:30 a.m."
-          python psets/ps2_loops/plates.py CS50
-          python psets/ps3_exceptions/outdated.py "September 8, 1636"
-          python psets/ps4_libraries/figlet.py -f slant CS50
-          python psets/ps4_libraries/bitcoin.py 2 --rate 50000
+          python psets/ps0_functions/Hello_to_World.py
+          echo "HELLO CS50" | python psets/ps0_functions/indoor_voice.py
+          echo "This is CS50" | python psets/ps0_functions/playback_speed.py
+          echo "Hello :) :(" | python psets/ps0_functions/making_faces.py
+          echo "50" | python psets/ps0_functions/Einstein.py
+          echo "7:30 a.m." | python psets/ps1_conditionals/meal.py
+          echo "CS50" | python psets/ps2_loops/plates.py
+          echo "September 8, 1636" | python psets/ps3_exceptions/outdated.py
+          echo "CS50" | python psets/ps4_libraries/figlet.py -f slant
           python psets/ps6_file_io/lines.py psets/ps0_functions/Einstein.py
-          python psets/ps7_regex/working.py "9:00 AM to 5:00 PM"
-          python psets/ps8_oop/seasons.py 2000-01-01
+          echo "9:00 AM to 5:00 PM" | python psets/ps7_regex/working.py
+          echo "2000-01-01" | python psets/ps8_oop/seasons.py

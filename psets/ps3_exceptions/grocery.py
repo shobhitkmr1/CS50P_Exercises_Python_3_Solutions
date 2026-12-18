@@ -1,47 +1,23 @@
-"""CS50P Problem Set 3 — Grocery List."""
-
-from __future__ import annotations
-
-import argparse
-from collections import Counter
-import sys
-from typing import Iterable, Sequence
-
-__all__ = ["summarize_items", "main"]
-
-
-def summarize_items(items: Iterable[str]) -> list[tuple[int, str]]:
-    """Tally non-blank items case-insensitively and return sorted (count, UPPER_ITEM) pairs."""
-    counts: Counter[str] = Counter()
+def count_items(items):
+    counts = {}
     for item in items:
-        if not isinstance(item, str):
-            raise TypeError("Grocery item must be a string.")
-        cleaned = item.strip().upper()
-        if cleaned:
-            counts[cleaned] += 1
-    return [(counts[key], key) for key in sorted(counts)]
+        key = item.strip().upper()
+        if key:
+            counts[key] = counts.get(key, 0) + 1
+    return sorted(counts.items())
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point reading items from args or stdin until EOF."""
-    parser = argparse.ArgumentParser(description="Tally and alphabetically sort grocery items.")
-    parser.add_argument("items", nargs="*", help="Grocery items")
-    args = parser.parse_args(list(argv) if argv is not None else None)
+def main():
+    items = []
+    while True:
+        try:
+            items.append(input())
+        except EOFError:
+            break
 
-    if args.items:
-        collected = list(args.items)
-    else:
-        collected = []
-        while True:
-            try:
-                collected.append(input())
-            except EOFError:
-                break
-
-    for count, name in summarize_items(collected):
-        print(f"{count} {name}")
-    return 0
+    for item, count in count_items(items):
+        print(f"{count} {item}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

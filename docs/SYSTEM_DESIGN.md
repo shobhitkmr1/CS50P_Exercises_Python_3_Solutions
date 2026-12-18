@@ -2,7 +2,7 @@
 
 [<- Back to README](../README.md)
 
-This document describes the repository-level package layout, cross-cutting runtime guarantees (import safety, TTY prompt hygiene, UTF-8 console support, deterministic testing), and CI verification pipeline for **CS50_Exercises**.
+This document describes the folder structure, simple beginner-friendly CS50P coding conventions, dependency choices, and CI workflow for **CS50_Exercises**.
 
 ---
 
@@ -24,10 +24,9 @@ flowchart TB
 
 ### Core Engineering Decisions
 
-1. **Unified Folder Hierarchy (`psets/` + `tests/`)**: All 38 implementation modules live cleanly grouped by CS50P Problem Set under `psets/ps0_functions/` through `psets/ps8_oop/`, paired with all 6 test suites (Problem Set 5 modules + integration runners) under `tests/` and zero loose `.py` scripts at repository root.
-2. **Import-Safe Pure APIs + TTY-Aware CLIs**: Every module exposes typed public helpers behind `__all__` and executes interactive/CLI logic solely inside `main(argv)` under `if __name__ == "__main__": raise SystemExit(main())`. Interactive prompts check `sys.stdin.isatty()` so piped automated runs produce clean stdout.
-3. **Standard-Library First**: 37 of 38 implementation modules run purely on Python 3.10+ standard library (including pure-Python emoji alias lookup, 5x5 ASCII banners, ASCII grid CSV tables, English cardinal words, and raw PDF 1.4 generation). Only `psets/ps6_file_io/shirt.py` depends on `Pillow`, isolated in `requirements.txt`.
-4. **Deterministic Testing Abstraction**: `game.py`, `professor.py`, `bitcoin.py`, and `seasons.py` accept injectable RNGs, I/O callbacks, spot-rate providers/flags (`--rate`), and reference dates so `unittest` stays fast and completely deterministic.
+1. **Unified Folder Structure (`psets/` + `tests/`)**: All 38 Problem Set scripts live inside topic packages under `psets/ps0_functions/` through `psets/ps8_oop/`, paired with Problem Set 5 and integration suites under `tests/`.
+2. **Clean, Readable CS50P Python Style**: Each exercise uses short, idiomatic Python functions (`def main():`, standard `input()`, basic exception handling) guarded with `if __name__ == "__main__": main()` so every script is simple to read and cleanly importable by `tests/`.
+3. **Minimal Dependencies**: Standard library covers string formatting, loops, regex validation, CSV tables, calendar math, and PDF 1.4 generation; `Pillow` (`shirt.py`) and `requests` (`bitcoin.py`) are isolated in `requirements.txt`.
 
 ---
 
