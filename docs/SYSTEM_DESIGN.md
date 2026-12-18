@@ -1,120 +1,102 @@
-# System Design & Architecture — CS50 Exercises
+# System Design & Architecture — CS50P Exercises (Problem Sets 0–8)
 
 [<- Back to README](../README.md)
 
-This document defines the overall repository architecture, cross-cutting runtime guarantees (import safety, TTY prompt hygiene, UTF-8 handling, and validation), and dedicated per-program system designs for every module in **CS50_Exercises**.
+This master document describes the repository architecture, zero-bloat stdlib design philosophy, import-safe CLI patterns, testing abstractions, CI pipeline, and **complete index of all 42 CS50P module system designs** across **Problem Sets 0 through 8**.
 
 ---
 
-## 1. System Architecture & Engineering Principles
+## 1. Repository & Package Architecture
 
 ```mermaid
-flowchart LR
-    Caller["Python Importer or CLI User"] --> Guard{"Invocation Mode"}
-    Guard -- "import module" --> PureAPI["Pure Public Functions (__all__)"]
-    Guard -- "CLI argv provided" --> ArgParser["argparse Entry Point -> main()"]
-    Guard -- "CLI no argv + TTY" --> Prompt["Interactive input(prompt)"]
-    Guard -- "CLI no argv + Pipe" --> CleanStdin["Silent input('') for clean stdout"]
-    PureAPI & ArgParser & Prompt & CleanStdin --> Output["Exit Code 0 / Formatted stdout"]
+flowchart TB
+    Root["CS50_Exercises Repository (PS0 - PS8)"] --> LegacyRoot["Root Week 0 Modules (5): Hello_to_World, indoor_voice, playback_speed, making_faces, Einstein"]
+    Root --> PS01["ps0_functions (1) & ps1_conditionals (5)"]
+    Root --> PS23["ps2_loops (5) & ps3_exceptions (4)"]
+    Root --> PS4["ps4_libraries (6): emojize, figlet, adieu, game, professor, bitcoin"]
+    Root --> PS6["ps6_file_io (4): lines, pizza, scourgify, shirt"]
+    Root --> PS78["ps7_regex (5) & ps8_oop (3)"]
+    LegacyRoot & PS01 & PS23 & PS4 & PS6 & PS78 --> Tests["tests/ (PS5 unit modules + test_exercises + test_cs50p_all)"]
+    Tests --> CI["GitHub Actions CI (Python 3.10, 3.12, 3.13)"]
 ```
 
-1. **Zero External Runtime Dependencies**: All 5 modules rely strictly on Python 3.10+ standard library primitives (`argparse`, `sys`, `typing`), ensuring zero-setup execution on any OS.
-2. **Import Safety**: Every CLI driver is encapsulated behind `main(argv)` and `if __name__ == "__main__": raise SystemExit(main())` so test harnesses and downstream callers can import functions without triggering blocking `input()` calls.
-3. **TTY-Aware Prompting**: Interactive scripts emit human-friendly prompts only when `sys.stdin.isatty()` is `True`, keeping piped `stdin` automation output completely clean.
-4. **Key Fixes Over Baseline**:
-   - **`making_faces.py`**: Removed `from lib2to3.pytree import convert` (removed in Python 3.13+, which caused `ModuleNotFoundError` at runtime) and configured UTF-8 `stdout` safely for emoji rendering.
-   - **`Einstein.py`**: Corrected the speed of light constant from `800000000` to CS50P's exact integer `300_000_000` m/s (with `--exact` option for SI `299_792_458` m/s) and rejected negative/boolean inputs.
-   - **`playback_speed.py`**: Removed the trailing backslash line-continuation quirk on line 4 and structured transformations into pure functions.
+### Engineering Principles
+
+1. **Backwards-Compatible Root Preservation + Modular `psets/` Hierarchy**: The original 5 Week 0 modules remain at repository root (`Hello_to_World.py`, `indoor_voice.py`, `playback_speed.py`, `making_faces.py`, `Einstein.py`) while the remaining 32 CS50P modules live inside clean Problem-Set packages under `psets/`, paired with the 4 Problem Set 5 test modules under `tests/`.
+2. **Import-Safe Pure APIs + TTY-Aware CLIs**: Every module exposes typed pure functions behind `__all__` and guards interactive execution under `if __name__ == "__main__": raise SystemExit(main())`. Interactive prompts only print to stdout when `sys.stdin.isatty()` is `True`, keeping piped tests clean.
+3. **Minimal Dependencies (`stdlib`-First)**: **37 of 38 implementation modules** (plus all unit tests aside from image compositing) use **Python 3.10+ standard library only** (`re`, `csv`, `datetime`, `urllib.request`, `random`, `pathlib`, `argparse`, `unittest`). Only `psets/ps6_file_io/shirt.py` uses `Pillow` (`PIL.ImageOps`), declared cleanly in `requirements.txt`.
+4. **Deterministic Verification of Interactive & Network Problems**: `game.py`, `professor.py`, `bitcoin.py`, and `seasons.py` support injectable RNGs (`random.Random`), injectable I/O/rate callables, and fixed reference dates/rates so automated tests verify full execution deterministically without network flakes or stdin deadlocks.
 
 ---
 
-## 2. Verification & CI Pipeline
+## 2. CI & Verification Pipeline
 
 ```mermaid
 flowchart LR
-    Push["Push / PR to main"] --> Checkout["actions/checkout@v4"]
+    Trigger["Push / PR to main"] --> Checkout["actions/checkout@v4"]
     Checkout --> Matrix["Python Matrix (3.10, 3.12, 3.13)"]
-    Matrix --> Bytecode["python -m py_compile"]
-    Bytecode --> Unit["python -m unittest discover -s tests -v"]
-    Unit --> Smoke["Subprocess CLI Smoke Runs"]
+    Matrix --> Deps["pip install -r requirements.txt (Pillow)"]
+    Deps --> Compile["python -m py_compile (all .py files)"]
+    Compile --> Tests["python -m unittest discover -s tests -v"]
+    Tests --> Smoke["CLI Smoke Checks Across Problem Sets 0-8"]
 ```
 
 ---
 
-## 3. Per-Program System Designs (`#1`–`#5`)
+## 3. Per-Program System Design Index (`#1`–`#42`)
 
-| # | Program | Primary Mechanism | Time Complexity | Space Complexity | Source |
-|---|---------|-------------------|-----------------|------------------|--------|
-| 1 | [`Hello_to_World`](#1-hello_to_world) | Stripped string interpolation + validation | `O(n)` | `O(n)` | [`Hello_to_World.py`](../Hello_to_World.py) |
-| 2 | [`indoor_voice`](#2-indoor_voice) | Single-pass Unicode `.lower()` / `.upper()` | `O(n)` | `O(n)` | [`indoor_voice.py`](../indoor_voice.py) |
-| 3 | [`playback_speed`](#3-playback_speed) | Substring delimiter substitution pipeline | `O(n)` | `O(n)` | [`playback_speed.py`](../playback_speed.py) |
-| 4 | [`making_faces`](#4-making_faces) | Static emoticon lookup table + UTF-8 IO | `O(n * k)` | `O(n)` | [`making_faces.py`](../making_faces.py) |
-| 5 | [`Einstein`](#5-einstein) | Arbitrary-precision integer `m * c^2` math | `O(1)` (`m < 10^9`) | `O(1)` | [`Einstein.py`](../Einstein.py) |
+### Specification Volumes (`docs/system-designs/`)
 
-### 1. Hello_to_World
+| Part | Problem Sets | Module Range | Specification |
+|---|---|---|---|
+| Part 1 | Lecture 0, PS0 & PS1 | `#1`–`#11` | [ps0-ps1-foundations.md](system-designs/ps0-ps1-foundations.md) |
+| Part 2 | PS2 & PS3 | `#12`–`#20` | [ps2-ps3-loops-exceptions.md](system-designs/ps2-ps3-loops-exceptions.md) |
+| Part 3 | PS4, PS5 & PS6 | `#21`–`#34` | [ps4-ps5-ps6-libraries-tests-files.md](system-designs/ps4-ps5-ps6-libraries-tests-files.md) |
+| Part 4 | PS7 & PS8 | `#35`–`#42` | [ps7-ps8-regex-oop.md](system-designs/ps7-ps8-regex-oop.md) |
 
-- **Source**: [`Hello_to_World.py`](../Hello_to_World.py)
-- **Architecture & Responsibility**: Stateless greeting formatter accepting an optional target name via Python API or positional CLI argument.
-- **API Contract**:
-  - `greet(target: str = "World") -> str`
-  - `main(argv: Sequence[str] | None = None) -> int`
-- **Algorithm & Design Trade-offs**: Trims leading/trailing whitespace before interpolating `"Hello {cleaned}"` rather than reading `sys.argv` manually or hardcoding `"Hello World"` at import time.
-- **Complexity**: `O(n)` time and output space where `n = len(target)`.
-- **Invariants & Failure Guards**: Raises `TypeError` when `target` is not `str` and `ValueError` when blank (`""` or whitespace-only). CLI returns exit code `1` cleanly on validation failure.
-- **Verification**: Covered in `tests/test_exercises.py::TestHelloToWorld` (unit + CLI subprocess tests).
+### Master Index (`#1`–`#42`)
 
-### 2. indoor_voice
-
-- **Source**: [`indoor_voice.py`](../indoor_voice.py)
-- **Architecture & Responsibility**: Provides bidirectional case normalization functions (`to_indoor_voice`, `to_uppercase`, `transform_voice`) alongside a TTY-aware CLI.
-- **API Contract**:
-  - `to_indoor_voice(text: str) -> str`
-  - `to_uppercase(text: str) -> str`
-  - `transform_voice(text: str) -> tuple[str, str]`
-  - `main(argv: Sequence[str] | None = None) -> int`
-- **Algorithm & Design Trade-offs**: Centralizes `isinstance(text, str)` validation in `_require_str(text)` and preserves empty-string CLI arguments cleanly via `args.text` list presence (`" ".join(args.text)` vs interactive `input()`).
-- **Complexity**: `O(n)` time and output string space (`n = len(text)`).
-- **Invariants & Failure Guards**: Rejects non-`str` inputs (`None`, ints) with `TypeError`; catches `EOFError` on closed stdin returning exit code `1`.
-- **Verification**: Covered in `tests/test_exercises.py::TestIndoorVoice` (API + `argv` + piped `stdin` tests).
-
-### 3. playback_speed
-
-- **Source**: [`playback_speed.py`](../playback_speed.py)
-- **Architecture & Responsibility**: Delimiter-replacement text pipeline supporting CS50's `" "` -> `"..."` transformation as well as underscore replacements (`spaces_to_underscores`, `underscores_to_spaces`).
-- **API Contract**:
-  - `slow_down(text: str, separator: str = "...") -> str`
-  - `spaces_to_underscores(text: str) -> str`
-  - `underscores_to_spaces(text: str) -> str`
-  - `format_playback(text: str) -> tuple[str, str, str]`
-  - `main(argv: Sequence[str] | None = None) -> int`
-- **Algorithm & Design Trade-offs**: Parameterizes `separator` cleanly on `slow_down` (defaulting to `"..."`) and composes all three original outputs through `format_playback` without repeating input validation logic.
-- **Complexity**: `O(n)` time per linear scan and `O(n)` output space.
-- **Invariants & Failure Guards**: `_require_str` validates both input text and custom `separator` arguments (`TypeError` otherwise); handles `EOFError` gracefully in CLI mode.
-- **Verification**: Covered in `tests/test_exercises.py::TestPlaybackSpeed`.
-
-### 4. making_faces
-
-- **Source**: [`making_faces.py`](../making_faces.py)
-- **Architecture & Responsibility**: Rule-based text-to-emoji converter mapping ASCII emoticons (`:)`, `:(`, `^_^`) to Unicode code points (`\U0001F642`, `\u2639\uFE0F`, `\U0001F60A`) via an extensible dictionary (`EMOTICON_MAP`).
-- **API Contract**:
-  - `EMOTICON_MAP: dict[str, str]`
-  - `convert(faces: str) -> str`
-  - `main(argv: Sequence[str] | None = None) -> int`
-- **Algorithm & Design Trade-offs**: Removed broken `from lib2to3.pytree import convert` (which prevented execution on Python 3.13+ where stdlib `lib2to3` was removed). Uses explicit `\U`/`\u` code-point escapes for editor/encoding independence and calls `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` in `main()` to prevent `UnicodeEncodeError` on legacy Windows `cp1252` streams.
-- **Complexity**: `O(k * n)` where `n = len(faces)` and `k = len(EMOTICON_MAP)` (`k = 3`, effectively `O(n)`).
-- **Invariants & Failure Guards**: Rejects non-`str` inputs with `TypeError`; handles `EOFError` returning exit code `1`.
-- **Verification**: Covered in `tests/test_exercises.py::TestMakingFaces` (unit + UTF-8 subprocess stdout + piped stdin).
-
-### 5. Einstein
-
-- **Source**: [`Einstein.py`](../Einstein.py)
-- **Architecture & Responsibility**: Computes relativistic mass-energy equivalence $E = mc^2$ in Joules using Python's arbitrary-precision `int` arithmetic (no 32/64-bit integer overflow).
-- **API Contract**:
-  - `SPEED_OF_LIGHT_MPS: int = 300_000_000`
-  - `EXACT_SPEED_OF_LIGHT_MPS: int = 299_792_458`
-  - `compute_energy(mass_kg: int, *, exact_c: bool = False) -> int`
-  - `main(argv: Sequence[str] | None = None) -> int`
-- **Algorithm & Design Trade-offs**: Fixed the legacy `c = 800000000` constant defect to match CS50P's exact $c = 300,000,000\text{ m/s}$ spec while exposing `exact_c=True` (`--exact` CLI flag) for SI precision ($299,792,458\text{ m/s}$). Integer exponentiation avoids IEEE-754 floating-point precision loss for exact integer masses.
-- **Complexity**: `O(1)` arithmetic time and space (fixed multi-word `int` scaling logarithmically with input magnitude for extreme integers).
-- **Invariants & Failure Guards**: Explicitly rejects `bool` (`isinstance(mass_kg, bool)` since `bool` subclasses `int` in Python) and floats/strings via `TypeError`, rejects `mass_kg < 0` via `ValueError`, and exits with code `1` on invalid CLI integer parsing or EOF.
-- **Verification**: Covered in `tests/test_exercises.py::TestEinstein`.
+| # | Module | Problem Set | Design Focus | System Design |
+|---|--------|-------------|--------------|---------------|
+| 1 | `Hello_to_World` | Week 0 (Root) | Stripped greeting formatter + blank validation | [Spec](system-designs/ps0-ps1-foundations.md#1-hello_to_world) |
+| 2 | `indoor_voice` | PS0 (Root) | Case conversion pipeline + TTY-safe input | [Spec](system-designs/ps0-ps1-foundations.md#2-indoor_voice) |
+| 3 | `playback_speed` | PS0 (Root) | Parameterized delimiter replacer (line continuation fixed) | [Spec](system-designs/ps0-ps1-foundations.md#3-playback_speed) |
+| 4 | `making_faces` | PS0 (Root) | Unicode escape table (`lib2to3` bug removed) | [Spec](system-designs/ps0-ps1-foundations.md#4-making_faces) |
+| 5 | `Einstein` | PS0 (Root) | Arbitrary-precision `E = mc^2` (`300_000_000` m/s fix) | [Spec](system-designs/ps0-ps1-foundations.md#5-einstein) |
+| 6 | `tip` | PS0 | Currency `$` & `%` parser (`dollars_to_float`, `percent_to_float`) | [Spec](system-designs/ps0-ps1-foundations.md#6-tip) |
+| 7 | `deep` | PS1 | Normalized `frozenset` membership (`42`, `forty-two`) | [Spec](system-designs/ps0-ps1-foundations.md#7-deep) |
+| 8 | `bank` | PS1 | Ordered prefix penalty tiers (`$0`, `$20`, `$100`) | [Spec](system-designs/ps0-ps1-foundations.md#8-bank) |
+| 9 | `extensions` | PS1 | Case-insensitive MIME suffix lookup table | [Spec](system-designs/ps0-ps1-foundations.md#9-extensions) |
+| 10 | `interpreter` | PS1 | Dispatch-table `x op z` floating-point evaluator | [Spec](system-designs/ps0-ps1-foundations.md#10-interpreter) |
+| 11 | `meal` | PS1 | Dual 12h/24h regex clock & inclusive meal windows | [Spec](system-designs/ps0-ps1-foundations.md#11-meal) |
+| 12 | `camel` | PS2 | Boundary-aware `camelCase` -> `snake_case` converter | [Spec](system-designs/ps2-ps3-loops-exceptions.md#12-camel) |
+| 13 | `coke` | PS2 | Stateful `CokeMachine` coin accumulator (`50` cents) | [Spec](system-designs/ps2-ps3-loops-exceptions.md#13-coke) |
+| 14 | `twttr` | PS2 | ASCII vowel `frozenset` stripper (`shorten`) | [Spec](system-designs/ps2-ps3-loops-exceptions.md#14-twttr) |
+| 15 | `plates` | PS2 | Single-pass Massachusetts vanity plate validator (`is_valid`) | [Spec](system-designs/ps2-ps3-loops-exceptions.md#15-plates) |
+| 16 | `nutrition` | PS2 | Case-insensitive 20-item FDA fruit calorie map | [Spec](system-designs/ps2-ps3-loops-exceptions.md#16-nutrition) |
+| 17 | `fuel` | PS3 | Exception-safe `X/Y` parser (`convert`) & gauge (`E`/`%`/`F`) | [Spec](system-designs/ps2-ps3-loops-exceptions.md#17-fuel) |
+| 18 | `taqueria` | PS3 | Case-folded menu lookup & `EOFError` accumulator | [Spec](system-designs/ps2-ps3-loops-exceptions.md#18-taqueria) |
+| 19 | `grocery` | PS3 | `Counter` tally + uppercase sorted summary | [Spec](system-designs/ps2-ps3-loops-exceptions.md#19-grocery) |
+| 20 | `outdated` | PS3 | Numeric/textual middle-endian date -> ISO `YYYY-MM-DD` | [Spec](system-designs/ps2-ps3-loops-exceptions.md#20-outdated) |
+| 21 | `emojize` | PS4 | Regex `:alias:` Unicode table + optional `emoji` delegation | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#21-emojize) |
+| 22 | `figlet` | PS4 | Built-in 5x5 glyph matrix ASCII art banner renderer | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#22-figlet) |
+| 23 | `adieu` | PS4 | Pure-Python Oxford-comma farewell joiner | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#23-adieu) |
+| 24 | `game` | PS4 | Seedable guessing game (`generate_secret`, `evaluate_guess`) | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#24-game) |
+| 25 | `professor` | PS4 | Level-bounded addition quiz with injectable RNG/I/O | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#25-professor) |
+| 26 | `bitcoin` | PS4 | Stdlib `urllib.request` spot-rate fetcher & offline `--rate` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#26-bitcoin) |
+| 27 | `test_twttr` | PS5 | Unit tests verifying `twttr.shorten` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#27-test_twttr) |
+| 28 | `test_bank` | PS5 | Unit tests verifying `bank.value` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#28-test_bank) |
+| 29 | `test_plates` | PS5 | Unit tests verifying `plates.is_valid` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#29-test_plates) |
+| 30 | `test_fuel` | PS5 | Unit tests verifying `fuel.convert` & `fuel.gauge` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#30-test_fuel) |
+| 31 | `lines` | PS6 | Effective Python SLOC counter (skipping comments/blanks) | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#31-lines) |
+| 32 | `pizza` | PS6 | Stdlib `csv` ASCII `grid` table formatter | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#32-pizza) |
+| 33 | `scourgify` | PS6 | CSV `"Last, First"` splitter into `first,last,house` | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#33-scourgify) |
+| 34 | `shirt` | PS6 | Bundled PNG overlay + `Pillow` `ImageOps.fit` compositor | [Spec](system-designs/ps4-ps5-ps6-libraries-tests-files.md#34-shirt) |
+| 35 | `numb3rs` | PS7 | Strict IPv4 octet regex validator (no leading zeros) | [Spec](system-designs/ps7-ps8-regex-oop.md#35-numb3rs) |
+| 36 | `watch` | PS7 | HTML `<iframe>` YouTube embed extractor (`youtu.be`) | [Spec](system-designs/ps7-ps8-regex-oop.md#36-watch) |
+| 37 | `working` | PS7 | Strict 12-hour schedule regex -> 24-hour `HH:MM` converter | [Spec](system-designs/ps7-ps8-regex-oop.md#37-working) |
+| 38 | `um` | PS7 | Case-insensitive `\bum\b` word-boundary counter | [Spec](system-designs/ps7-ps8-regex-oop.md#38-um) |
+| 39 | `response` | PS7 | RFC-bound email validator (`Valid` / `Invalid`) | [Spec](system-designs/ps7-ps8-regex-oop.md#39-response) |
+| 40 | `seasons` | PS8 | `date.fromisoformat` age-in-minutes & pure English words | [Spec](system-designs/ps7-ps8-regex-oop.md#40-seasons) |
+| 41 | `jar` | PS8 | Encapsulated `Jar` cookie inventory class (`@property`) | [Spec](system-designs/ps7-ps8-regex-oop.md#41-jar) |
+| 42 | `shirtificate` | PS8 | Dependency-free A4 PDF 1.4 graphic certificate writer | [Spec](system-designs/ps7-ps8-regex-oop.md#42-shirtificate) |

@@ -1,0 +1,3 @@
+# Required only for psets/ps6_file_io/shirt.py image overlay tests & CLI.
+# All other 36 modules use Python 3.10+ standard library only.
+pillow>=10.0.0
